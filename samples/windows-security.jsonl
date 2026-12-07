@@ -1,0 +1,16 @@
+{"TimeCreated": "2026-03-02T08:30:05+10:00", "Id": 4625, "TargetUserName": "m.lee", "IpAddress": "10.20.0.31", "WorkstationName": "LAB-WS-031", "LogonType": 2, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T08:30:21+10:00", "Id": 4625, "TargetUserName": "m.lee", "IpAddress": "10.20.0.31", "WorkstationName": "LAB-WS-031", "LogonType": 2, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T08:30:40+10:00", "Id": 4625, "TargetUserName": "m.lee", "IpAddress": "10.20.0.31", "WorkstationName": "LAB-WS-031", "LogonType": 2, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T08:31:02+10:00", "Id": 4624, "TargetUserName": "m.lee", "IpAddress": "10.20.0.31", "WorkstationName": "LAB-WS-031", "LogonType": 2}
+{"TimeCreated": "2026-03-02T09:00:10+10:00", "Id": 4625, "TargetUserName": "a.nguyen", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T09:01:10+10:00", "Id": 4625, "TargetUserName": "b.smith", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T09:02:10+10:00", "Id": 4625, "TargetUserName": "c.jones", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T09:03:10+10:00", "Id": 4625, "TargetUserName": "j.citizen", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T09:04:10+10:00", "Id": 4625, "TargetUserName": "test", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC0000064"}
+{"TimeCreated": "2026-03-02T09:05:10+10:00", "Id": 4625, "TargetUserName": "scanner", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC0000064"}
+{"TimeCreated": "2026-03-02T09:06:10+10:00", "Id": 4625, "TargetUserName": "d.brown", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T09:07:30+10:00", "Id": 4740, "TargetUserName": "b.smith", "CallerComputerName": "LAB-RDGW-01"}
+{"TimeCreated": "2026-03-02T09:08:15+10:00", "Id": 4625, "TargetUserName": "j.citizen", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T09:08:50+10:00", "Id": 4625, "TargetUserName": "j.citizen", "IpAddress": "203.0.113.50", "LogonType": 3, "Status": "0xC000006D", "SubStatus": "0xC000006A"}
+{"TimeCreated": "2026-03-02T09:09:20+10:00", "Id": 4624, "TargetUserName": "j.citizen", "IpAddress": "203.0.113.50", "LogonType": 3}
+{"TimeCreated": "2026-03-02T09:10:00+10:00", "Id": 4672, "TargetUserName": "j.citizen"}
