@@ -1,6 +1,6 @@
 # Defensive Log Triage
 
-An offline learning exercise for deciding when repeated authentication failures warrant investigation. The sample data represents a fictional organisation.
+Analyses Windows and Linux sign-in logs to find password spraying, distributed guessing and successful logins after repeated failures, then walks through an investigation that separates a false positive from a compromise. It's an offline learning lab built on synthetic logs from a fictional organisation, not SOC work.
 
 ## Architecture
 
@@ -71,3 +71,5 @@ An alert marks a threshold crossing. Its count describes the rule at the crossin
 ## Implementation note
 
 The detector and tests were prepared with AI assistance for this portfolio lab. The included events are fictional.
+
+[MIT licence](LICENSE)
