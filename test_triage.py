@@ -34,7 +34,7 @@ class NormaliseTests(unittest.TestCase):
         reasons = {e['reason'] for e in events if e['outcome'] == 'failure'}
         self.assertEqual(reasons, {'bad-password', 'unknown-user'})
         lockout = [e for e in events if e['outcome'] == 'lockout']
-        self.assertEqual(lockout[0]['source'], 'LAB-RDGW-01')
+        self.assertEqual((lockout[0]['caller'], lockout[0]['source']), ('LAB-RDGW-01', None))
 
     def test_local_logon_without_ip_uses_workstation_name(self):
         line = ('{"Id": 4625, "TimeCreated": "2026-01-01T00:00:00Z", "TargetUserName": "X", '
@@ -145,6 +145,25 @@ class CorrectionTests(unittest.TestCase):
         self.assertEqual([e['namespace'] for e in events], ['web01', 'db01'])
         with self.assertRaisesRegex(ValueError, 'namespaces'):
             triage.triage(events)
+
+    def test_unknown_domain_records_do_not_merge_with_known_domain(self):
+        rows = ['{"Id": 4625, "TimeCreated": "2026-01-01T00:00:0%dZ", "TargetUserName": "admin", %s'
+                '"IpAddress": "192.0.2.1"}' % (i, d) for i, d in enumerate(['"TargetDomainName": "EXAMPLE", ', ''])]
+        with self.assertRaisesRegex(ValueError, 'unknown account namespace'):
+            triage.triage(list(normalise.windows_events(rows)))
+
+    def test_lockout_caller_is_kept_separate_from_source(self):
+        line = ('{"Id": 4740, "TimeCreated": "2026-01-01T00:00:00Z", "TargetUserName": "b.smith", '
+                '"CallerComputerName": "LAB-RDGW-01"}')
+        event = next(normalise.windows_events([line]))
+        self.assertEqual((event['caller'], event['source']), ('LAB-RDGW-01', None))
+        self.assertEqual(next(detections.lockouts([event]))['caller'], 'LAB-RDGW-01')
+
+    def test_documented_export_keeps_target_domain_for_logon_events(self):
+        readme = (Path(__file__).resolve().parent / 'README.md').read_text()
+        export = readme.split('```powershell', 1)[1].split('```', 1)[0]
+        self.assertIn("TargetDomainName = if ($_.Id -ne 4740) { $d.TargetDomainName }", export)
+        self.assertIn("CallerComputerName = if ($_.Id -eq 4740) { $d.TargetDomainName }", export)
 
     def test_j_citizen_failures_span_beyond_the_five_minute_window(self):
         from datetime import datetime

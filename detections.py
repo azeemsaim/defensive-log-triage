@@ -99,7 +99,7 @@ def lockouts(events):
     """Pass through Windows 4740 lockout records as context."""
     for stamp, event in _check_sorted(events):
         if event['outcome'] == 'lockout':
-            yield {'signal': 'AccountLockout', 'actor': event['actor'], 'caller': event['source'],
+            yield {'signal': 'AccountLockout', 'actor': event['actor'], 'caller': event.get('caller'),
                    'at': stamp.isoformat()}
 
 

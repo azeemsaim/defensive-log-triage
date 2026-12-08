@@ -34,7 +34,7 @@ python3 triage.py --format linux samples/linux-auth.log
 
 Findings carry context to rule out false positives (logon type, whether the success came from a failing source, unknown-account names).
 
-**Input rules.** Records with no usable source (Windows `IpAddress` and `WorkstationName` both `-` or missing) keep `source: null` and are left out of every source-based correlation rather than grouped under a placeholder. Accounts are keyed by user name, so one run must cover a single account namespace: one Windows account domain (`TargetDomainName`) or one Linux host. Mixed input is refused; split it and triage each part. The [worked investigation](investigation-example.md) separates a user mistyping a new password from a spray that guessed a real password, and ends with containment recommendations and a ticket note.
+**Input rules.** Records with no usable source (Windows `IpAddress` and `WorkstationName` both `-` or missing) keep `source: null` and are left out of every source-based correlation rather than grouped under a placeholder. Accounts are keyed by user name, so one run must cover a single account namespace: one Windows account domain (`TargetDomainName`) or one Linux host. Mixed input is refused, including logon records with no domain or host mixed with records that have one; split it and triage each part. Lockout (4740) callers are reported as `caller`, never used as a logon source. The [worked investigation](investigation-example.md) separates a user mistyping a new password from a spray that guessed a real password, and ends with containment recommendations and a ticket note.
 
 Export command for a lab machine (written from Microsoft's event schema; **not yet run against a real Security log in this portfolio**):
 
@@ -45,11 +45,12 @@ Get-WinEvent -FilterHashtable @{ LogName = 'Security'; Id = 4624, 4625, 4740; St
     [pscustomobject]@{ TimeCreated = $_.TimeCreated.ToUniversalTime().ToString('o'); Id = $_.Id
       TargetUserName = $d.TargetUserName; IpAddress = $d.IpAddress; WorkstationName = $d.WorkstationName
       LogonType = $d.LogonType -as [int]; Status = $d.Status; SubStatus = $d.SubStatus
-      CallerComputerName = $d.TargetDomainName } | ConvertTo-Json -Compress
+      TargetDomainName = if ($_.Id -ne 4740) { $d.TargetDomainName }
+      CallerComputerName = if ($_.Id -eq 4740) { $d.TargetDomainName } } | ConvertTo-Json -Compress
   }
 ```
 
-(For event 4740, Windows stores the caller computer name in the `TargetDomainName` field.)
+For 4624 and 4625, `TargetDomainName` is the account's domain and is kept for the namespace check. For 4740, Windows stores the caller computer name in that field, so it is exported as `CallerComputerName` instead and kept separate from the logon source.
 
 ## Implementation and demonstration
 
@@ -64,7 +65,7 @@ The example emits one `RepeatedFailure` finding for fictional `lab-user` and the
 
 ## Testing and security
 
-The original five tests cover time-window boundaries, source isolation, successful sign-in resets, sorting and invalid outcomes. Version 2 adds 19 tests for parsing, unknown-source and namespace handling, each detector's window and reset behaviour, false-positive context, and both end-to-end scenarios. Run them all with `python3 -m unittest discover -v`. The program reads the file locally. Real authentication logs may expose identities and internal addresses. Keep real data within the approved incident-handling environment.
+The original five tests cover time-window boundaries, source isolation, successful sign-in resets, sorting and invalid outcomes. Version 2 adds 22 tests for parsing, unknown-source and namespace handling, each detector's window and reset behaviour, false-positive context, and both end-to-end scenarios. Run them all with `python3 -m unittest discover -v`. The program reads the file locally. Real authentication logs may expose identities and internal addresses. Keep real data within the approved incident-handling environment.
 
 ## Limits and lessons
 

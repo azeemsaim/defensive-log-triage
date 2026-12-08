@@ -16,9 +16,15 @@ def check_single_namespace(events):
     Accounts are keyed by user name, so 'admin' on two hosts or in two domains would be
     merged into one account. Split such input and triage each namespace separately.
     """
-    namespaces = {e.get('namespace') for e in events} - {None}
-    if len(namespaces) > 1:
-        raise ValueError(f"input mixes account namespaces {sorted(namespaces)}; triage each separately")
+    # 4740 lockouts carry no account domain by design, so only logon outcomes are checked.
+    logons = [e for e in events if e['outcome'] in ('success', 'failure')]
+    namespaces = {e.get('namespace') for e in logons}
+    known = sorted(namespaces - {None})
+    if len(known) > 1:
+        raise ValueError(f"input mixes account namespaces {known}; triage each separately")
+    if known and None in namespaces:
+        raise ValueError(f"input mixes namespace {known[0]} with records of unknown account namespace; "
+                         "triage them separately")
 
 
 def triage(events):
@@ -31,7 +37,7 @@ def triage(events):
     summary = {
         'events': len(events),
         'failures': sum(e['outcome'] == 'failure' for e in events),
-        'unknown_source_events': sum(e['source'] is None for e in events),
+        'unknown_source_events': sum(e['source'] is None for e in events if e['outcome'] in ('success', 'failure')),
         'successes': sum(e['outcome'] == 'success' for e in events),
         'failure_reasons': dict(Counter(e['reason'] for e in events if e['outcome'] == 'failure')),
         'findings': dict(Counter(f['signal'] for f in findings)),

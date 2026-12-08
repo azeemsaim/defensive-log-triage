@@ -3,11 +3,13 @@
 Every parser yields the same event shape used by the detectors:
 
     {"time": aware ISO-8601, "actor": str, "source": str|None, "outcome": "success"|"failure",
-     "origin": "windows"|"linux", "namespace": str|None, "reason": str|None, "logon_type": int|None}
+     "origin": "windows"|"linux", "namespace": str|None, "caller": str|None, "reason": str|None,
+     "logon_type": int|None}
 
 "source" is None when the record does not identify where the attempt came from; detectors
 must not correlate on an unknown source. "namespace" is the account domain (Windows) or the
-host (Linux): the same user name in two namespaces is two different accounts.
+host (Linux): the same user name in two namespaces is two different accounts. "caller" is the
+computer named by a 4740 lockout and is never treated as a logon source.
 
 Unparseable lines raise ValueError with the line number instead of being skipped silently,
 because a quietly ignored record is a gap in an investigation.
@@ -67,7 +69,7 @@ def windows_events(lines):
         if event_id == 4740:
             # For 4740, TargetDomainName holds the caller computer, so the account domain is unknown.
             yield {'time': _aware(record.get('TimeCreated'), line_no), 'actor': actor.lower(),
-                   'source': record.get('CallerComputerName') or source, 'outcome': 'lockout',
+                   'source': None, 'caller': record.get('CallerComputerName') or None, 'outcome': 'lockout',
                    'origin': 'windows', 'namespace': None, 'reason': None, 'logon_type': None}
             continue
         domain = record.get('TargetDomainName')
@@ -79,6 +81,7 @@ def windows_events(lines):
             'outcome': WINDOWS_IDS[event_id],
             'origin': 'windows',
             'namespace': domain.lower() if isinstance(domain, str) and domain not in ('', '-') else None,
+            'caller': None,
             'reason': FAILURE_REASONS.get(status, status or None) if event_id == 4625 else None,
             'logon_type': record.get('LogonType'),
         }
@@ -124,6 +127,7 @@ def linux_auth(lines, *, year=None, assume_utc=False):
             'outcome': 'failure' if failed else 'success',
             'origin': 'linux',
             'namespace': _HOST.search(line).group('host').lower() if _HOST.search(line) else None,
+            'caller': None,
             'reason': ('unknown-user' if match.group('invalid') else 'bad-password') if failed
             else match.group('method'),
             'logon_type': None,
