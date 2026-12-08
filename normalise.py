@@ -2,8 +2,12 @@
 
 Every parser yields the same event shape used by the detectors:
 
-    {"time": aware ISO-8601, "actor": str, "source": str, "outcome": "success"|"failure",
-     "origin": "windows"|"linux", "reason": str|None, "logon_type": int|None}
+    {"time": aware ISO-8601, "actor": str, "source": str|None, "outcome": "success"|"failure",
+     "origin": "windows"|"linux", "namespace": str|None, "reason": str|None, "logon_type": int|None}
+
+"source" is None when the record does not identify where the attempt came from; detectors
+must not correlate on an unknown source. "namespace" is the account domain (Windows) or the
+host (Linux): the same user name in two namespaces is two different accounts.
 
 Unparseable lines raise ValueError with the line number instead of being skipped silently,
 because a quietly ignored record is a gap in an investigation.
@@ -54,15 +58,19 @@ def windows_events(lines):
         actor = record.get('TargetUserName')
         if not isinstance(actor, str) or not actor:
             raise ValueError(f'line {line_no}: missing TargetUserName')
-        # Windows writes '-' for IpAddress on local logons; fall back to the workstation name.
+        # Windows writes '-' for IpAddress on local logons; fall back to the workstation name,
+        # and leave the source unknown (None) rather than inventing a shared placeholder.
         ip = record.get('IpAddress')
+        workstation = record.get('WorkstationName')
         source = (ip if ip not in (None, '', '-', '::1', '127.0.0.1') else None) \
-            or record.get('WorkstationName') or ip or '-'
+            or (workstation if workstation not in (None, '', '-') else None)
         if event_id == 4740:
+            # For 4740, TargetDomainName holds the caller computer, so the account domain is unknown.
             yield {'time': _aware(record.get('TimeCreated'), line_no), 'actor': actor.lower(),
                    'source': record.get('CallerComputerName') or source, 'outcome': 'lockout',
-                   'origin': 'windows', 'reason': None, 'logon_type': None}
+                   'origin': 'windows', 'namespace': None, 'reason': None, 'logon_type': None}
             continue
+        domain = record.get('TargetDomainName')
         status = str(record.get('SubStatus') or record.get('Status') or '').lower()
         yield {
             'time': _aware(record.get('TimeCreated'), line_no),
@@ -70,11 +78,13 @@ def windows_events(lines):
             'source': source,
             'outcome': WINDOWS_IDS[event_id],
             'origin': 'windows',
+            'namespace': domain.lower() if isinstance(domain, str) and domain not in ('', '-') else None,
             'reason': FAILURE_REASONS.get(status, status or None) if event_id == 4625 else None,
             'logon_type': record.get('LogonType'),
         }
 
 
+_HOST = re.compile(r'\s(?P<host>[^\s\[]+) sshd\[')
 _SSHD = re.compile(
     r'sshd\[\d+\]: (?P<result>Failed|Accepted) (?P<method>password|publickey|keyboard-interactive/pam) '
     r'for (?P<invalid>invalid user )?(?P<user>\S+) from (?P<ip>[0-9a-fA-F.:]+) port \d+')
@@ -113,6 +123,7 @@ def linux_auth(lines, *, year=None, assume_utc=False):
             'source': match.group('ip'),
             'outcome': 'failure' if failed else 'success',
             'origin': 'linux',
+            'namespace': _HOST.search(line).group('host').lower() if _HOST.search(line) else None,
             'reason': ('unknown-user' if match.group('invalid') else 'bad-password') if failed
             else match.group('method'),
             'logon_type': None,

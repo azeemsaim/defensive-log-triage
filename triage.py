@@ -10,14 +10,28 @@ import normalise
 from detect import alerts as repeated_failures
 
 
+def check_single_namespace(events):
+    """Refuse input that mixes account domains or hosts.
+
+    Accounts are keyed by user name, so 'admin' on two hosts or in two domains would be
+    merged into one account. Split such input and triage each namespace separately.
+    """
+    namespaces = {e.get('namespace') for e in events} - {None}
+    if len(namespaces) > 1:
+        raise ValueError(f"input mixes account namespaces {sorted(namespaces)}; triage each separately")
+
+
 def triage(events):
     events = sorted(events, key=lambda e: e['time'])
-    auth = [e for e in events if e['outcome'] in ('success', 'failure')]
+    check_single_namespace(events)
+    # The original per-pair rule needs a known source; unknown sources are excluded, not merged.
+    auth = [e for e in events if e['outcome'] in ('success', 'failure') and e['source'] is not None]
     findings = list(repeated_failures(auth)) + detections.run_all(events)
     findings.sort(key=lambda f: (f['at'], f['signal']))
     summary = {
         'events': len(events),
         'failures': sum(e['outcome'] == 'failure' for e in events),
+        'unknown_source_events': sum(e['source'] is None for e in events),
         'successes': sum(e['outcome'] == 'success' for e in events),
         'failure_reasons': dict(Counter(e['reason'] for e in events if e['outcome'] == 'failure')),
         'findings': dict(Counter(f['signal'] for f in findings)),

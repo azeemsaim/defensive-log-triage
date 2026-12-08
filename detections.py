@@ -33,8 +33,8 @@ def password_spray(events, *, min_accounts=5, window_seconds=600):
     history = defaultdict(deque)  # source -> deque[(time, actor, reason)]
     reported = set()
     for stamp, event in _check_sorted(events):
-        if event['outcome'] != 'failure':
-            continue
+        if event['outcome'] != 'failure' or event['source'] is None:
+            continue  # an unknown source cannot be correlated with anything
         recent = history[event['source']]
         recent.append((stamp, event['actor'], event.get('reason')))
         while stamp - recent[0][0] > window:
@@ -54,7 +54,7 @@ def distributed_guessing(events, *, min_sources=4, window_seconds=900):
     history = defaultdict(deque)  # actor -> deque[(time, source)]
     reported = set()
     for stamp, event in _check_sorted(events):
-        if event['outcome'] != 'failure':
+        if event['outcome'] != 'failure' or event['source'] is None:
             continue
         recent = history[event['actor']]
         recent.append((stamp, event['source']))
@@ -84,10 +84,12 @@ def success_after_failures(events, *, min_failures=3, window_seconds=900):
             recent.append((stamp, event['source']))
         elif event['outcome'] == 'success':
             if len(recent) >= min_failures:
-                failing_sources = {source for _, source in recent}
+                failing_sources = {source for _, source in recent if source is not None}
                 yield {'signal': 'SuccessAfterFailures', 'actor': event['actor'], 'source': event['source'],
                        'prior_failures': len(recent), 'failing_sources': len(failing_sources),
-                       'success_from_failing_source': event['source'] in failing_sources,
+                       # None means the success's source is unknown, so the question cannot be answered.
+                       'success_from_failing_source': (event['source'] in failing_sources
+                                                       if event['source'] is not None else None),
                        'logon_type': event.get('logon_type'), 'at': stamp.isoformat(),
                        'technique': MITRE['SuccessAfterFailures']}
             recent.clear()

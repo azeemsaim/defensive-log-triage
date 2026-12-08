@@ -19,7 +19,7 @@ The original rule counts failures for one user from one source. Real attacks are
 | --- | --- | --- |
 | `PasswordSpray` (T1110.003) | One source, five or more accounts in 10 minutes | Each account sees only one or two failures |
 | `DistributedGuessing` (T1110.001) | One account, four or more sources in 15 minutes | Each source stays under the threshold |
-| `SuccessAfterFailures` (possible T1078) | A success after three or more failures for the account | It's a success, so the pair's window is cleared |
+| `SuccessAfterFailures` (possible T1078) | A success after three or more failures for the account within 15 minutes | It only counts failures, never reports that a login then succeeded, and needs three failures within 5 minutes. In the sample, j.citizen's three failures span 5 minutes 40 seconds. |
 | `AccountLockout` | Windows event 4740 with the caller computer | Context for the analyst, not a detection |
 
 `normalise.py` reads two formats into one event shape:
@@ -32,7 +32,9 @@ python3 triage.py --format windows samples/windows-security.jsonl
 python3 triage.py --format linux samples/linux-auth.log
 ```
 
-Findings carry context to rule out false positives (logon type, whether the success came from a failing source, unknown-account names). The [worked investigation](investigation-example.md) separates a user mistyping a new password from a spray that guessed a real password, and ends with containment recommendations and a ticket note.
+Findings carry context to rule out false positives (logon type, whether the success came from a failing source, unknown-account names).
+
+**Input rules.** Records with no usable source (Windows `IpAddress` and `WorkstationName` both `-` or missing) keep `source: null` and are left out of every source-based correlation rather than grouped under a placeholder. Accounts are keyed by user name, so one run must cover a single account namespace: one Windows account domain (`TargetDomainName`) or one Linux host. Mixed input is refused; split it and triage each part. The [worked investigation](investigation-example.md) separates a user mistyping a new password from a spray that guessed a real password, and ends with containment recommendations and a ticket note.
 
 Export command for a lab machine (written from Microsoft's event schema; **not yet run against a real Security log in this portfolio**):
 
@@ -62,7 +64,7 @@ The example emits one `RepeatedFailure` finding for fictional `lab-user` and the
 
 ## Testing and security
 
-The original five tests cover time-window boundaries, source isolation, successful sign-in resets, sorting and invalid outcomes. Version 2 adds 14 tests for parsing, each detector's window and reset behaviour, false-positive context, and both end-to-end scenarios. Run them all with `python3 -m unittest discover -v`. The program reads the file locally. Real authentication logs may expose identities and internal addresses. Keep real data within the approved incident-handling environment.
+The original five tests cover time-window boundaries, source isolation, successful sign-in resets, sorting and invalid outcomes. Version 2 adds 19 tests for parsing, unknown-source and namespace handling, each detector's window and reset behaviour, false-positive context, and both end-to-end scenarios. Run them all with `python3 -m unittest discover -v`. The program reads the file locally. Real authentication logs may expose identities and internal addresses. Keep real data within the approved incident-handling environment.
 
 ## Limits and lessons
 

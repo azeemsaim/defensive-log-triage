@@ -28,13 +28,15 @@ This matches a user mistyping a recently changed password. **Verify, don't assum
 
 - **One external source, many accounts, few attempts each** is the spray pattern (MITRE T1110.003). It stays under per-account lockout thresholds on purpose, which is why the per-pair `RepeatedFailure` rule never fired for it.
 - `unknown-user` failures (`test`, `scanner`) suggest the attacker is guessing usernames as well as passwords.
-- Logon type **3** through the remote desktop gateway shows the exposed service.
+- Logon type **3** is a network logon. Together with the lockout recorded on `LAB-RDGW-01`, it *suggests* the attempts came through the remote desktop gateway. The 4625 records alone don't prove which service was used (see assumptions).
 
 ## 4. The successful guess
 
 `j.citizen` failed once during the spray, twice more, then **succeeded from the same external address**. A success following failures from an attacker's source is the highest-priority finding here.
 
 Indicators of compromise to record: source `203.0.113.50`, account `j.citizen`, success time 09:09:20 AEST, gateway `LAB-RDGW-01`.
+
+**Why the original per-pair rule stayed silent for j.citizen.** The three failures from `203.0.113.50` were at 09:03:10, 09:08:15 and 09:08:50. That spans 5 minutes 40 seconds, so no three fall inside the five-minute `RepeatedFailure` window. Only the version 2 detector, which looks back 15 minutes for the account, links the failures to the success.
 
 ## 5. Recommended containment (for the incident owner to approve)
 
@@ -44,6 +46,14 @@ Indicators of compromise to record: source `203.0.113.50`, account `j.citizen`, 
 4. Check whether other sprayed accounts (`a.nguyen`, `b.smith`, `c.jones`, `d.brown`) succeeded later from any source.
 5. Longer term: require MFA on the gateway, and consider smart lockout or IP reputation controls.
 
+## Assumptions in this write-up
+
+- All events come from one account domain and are complete for the period. Missing records would change the counts.
+- Times are the event times in the export, converted from AEST (+10:00) to UTC by the tool.
+- The link to the RD gateway is inferred from the 4740 caller and logon type 3, not proven by the 4625 records.
+- m.lee's password change is a hypothesis to confirm with the help desk, not a fact in the logs.
+- `203.0.113.50` is treated as external and unauthorised. In reality, check change records for a planned test and asset records for company VPN egress first.
+
 ## 6. What this lab does not show
 
 The tool can't tell whether 203.0.113.50 is a VPN egress the organisation uses, a known penetration test, or a cloud host. An analyst confirms that from asset and change records. It doesn't follow the session after logon. That needs process, file and network telemetry the sample doesn't contain.
@@ -51,7 +61,7 @@ The tool can't tell whether 203.0.113.50 is a VPN egress the organisation uses, 
 ## Incident note (ticket format)
 
 ```text
-Summary:     Password spray against RD gateway; one account (j.citizen) authenticated from the spraying source.
+Summary:     Password spray, likely via the RD gateway; one account (j.citizen) authenticated from the spraying source.
 Severity:    High - valid credentials likely obtained by an external party.
 Evidence:    triage.py findings PasswordSpray 09:04:10, SuccessAfterFailures 09:09:20 (logon type 3, 203.0.113.50).
 Ruled out:   m.lee findings - interactive logon from assigned workstation after password change (to confirm with help desk).

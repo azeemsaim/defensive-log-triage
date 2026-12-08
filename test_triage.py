@@ -112,6 +112,49 @@ class DetectionTests(unittest.TestCase):
             list(detections.password_spray([ev(2, 'a', 's'), ev(1, 'b', 's')]))
 
 
+class CorrectionTests(unittest.TestCase):
+    def test_unknown_sources_never_correlate(self):
+        events = [ev(i, f'user{i}', None) for i in range(6)]
+        self.assertEqual(list(detections.password_spray(events)), [])
+        events = [ev(i, 'admin', None) for i in range(5)]
+        self.assertEqual(list(detections.distributed_guessing(events)), [])
+
+    def test_windows_record_without_ip_or_workstation_has_unknown_source(self):
+        line = ('{"Id": 4625, "TimeCreated": "2026-01-01T00:00:00Z", "TargetUserName": "x", '
+                '"IpAddress": "-", "WorkstationName": "-", "SubStatus": "0xC000006A"}')
+        self.assertIsNone(next(normalise.windows_events([line]))['source'])
+        findings, summary = triage.triage(list(normalise.windows_events([line] * 3)))
+        self.assertEqual(findings, [])  # three failures from an unknown source are not a 'same source' pattern
+        self.assertEqual(summary['unknown_source_events'], 3)
+
+    def test_success_from_unknown_source_is_not_claimed_either_way(self):
+        events = [ev(0, 'x', 'a'), ev(1, 'x', 'a'), ev(2, 'x', 'a'),
+                  ev(3, 'x', None, outcome='success', reason=None)]
+        hit = next(detections.success_after_failures(events))
+        self.assertIsNone(hit['success_from_failing_source'])
+
+    def test_mixed_account_namespaces_are_refused(self):
+        rows = ['{"Id": 4625, "TimeCreated": "2026-01-01T00:00:0%dZ", "TargetUserName": "admin", '
+                '"TargetDomainName": "%s", "IpAddress": "192.0.2.1"}' % (i, d)
+                for i, d in enumerate(['EXAMPLE', 'LAB-WS-01'])]
+        with self.assertRaisesRegex(ValueError, 'namespaces'):
+            triage.triage(list(normalise.windows_events(rows)))
+        lines = [f'2026-03-02T11:00:0{i}.000000+10:00 {host} sshd[1]: Failed password for root '
+                 f'from 198.51.100.9 port 1 ssh2' for i, host in enumerate(['web01', 'db01'])]
+        events = list(normalise.linux_auth(lines))
+        self.assertEqual([e['namespace'] for e in events], ['web01', 'db01'])
+        with self.assertRaisesRegex(ValueError, 'namespaces'):
+            triage.triage(events)
+
+    def test_j_citizen_failures_span_beyond_the_five_minute_window(self):
+        from datetime import datetime
+        from detect import alerts
+        mine = [e for e in windows_events() if e['actor'] == 'j.citizen' and e['outcome'] == 'failure']
+        span = datetime.fromisoformat(mine[-1]['time']) - datetime.fromisoformat(mine[0]['time'])
+        self.assertEqual(span.total_seconds(), 340)  # 5 min 40 s
+        self.assertEqual(list(alerts(mine)), [])     # so the 3-in-5-minutes pair rule cannot fire
+
+
 class ScenarioTests(unittest.TestCase):
     def test_windows_scenario_findings(self):
         findings, summary = triage.triage(windows_events())
