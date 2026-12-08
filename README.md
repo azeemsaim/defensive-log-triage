@@ -72,6 +72,6 @@ An alert marks a threshold crossing. Its count describes the rule at the crossin
 
 ## Implementation note
 
-The detector and tests were prepared with AI assistance for this portfolio lab. The included events are fictional.
+AI engineering agents wrote and tested the code: Codex built version 1, and Claude Code built version 2, which Codex reviewed independently. I set the requirements and boundaries, reviewed the evidence and findings, and approved the release. The included events are fictional.
 
 [MIT licence](LICENSE)
