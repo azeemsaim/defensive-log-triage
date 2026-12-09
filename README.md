@@ -1,5 +1,7 @@
 # Defensive Log Triage
 
+[![Tests on main](https://github.com/azeemsaim/defensive-log-triage/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/azeemsaim/defensive-log-triage/actions/workflows/tests.yml?query=branch%3Amain)
+
 Analyses Windows and Linux sign-in logs to find password spraying, distributed guessing and successful logins after repeated failures, then walks through an investigation that separates a false positive from a compromise. It's an offline learning lab built on synthetic logs from a fictional organisation, not SOC work.
 
 ## Architecture
